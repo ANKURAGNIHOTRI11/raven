@@ -36,3 +36,10 @@
 **/raven_redhat_*_before.json
 **/raven_redhat_*_publish.jsonl
 *.bak-*
+
+_archive/
+build/
+*.egg-info/
+*.bak*
+raven_bundle_*.zip
+project_bundle.txt
