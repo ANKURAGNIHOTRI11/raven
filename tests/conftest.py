@@ -10,3 +10,10 @@ for p in [
     ROOT / "services" / "gnn_engine",
 ]:
     sys.path.insert(0, str(p))
+
+
+# Tests load service modules whose import calls bootstrap(), which opens the Prometheus port.
+# Never open real ports from tests; a second module in the same run would fail to bind.
+import raven_common.metrics as _metrics  # noqa: E402
+
+_metrics.serve = lambda port: None

@@ -39,13 +39,21 @@ class _Log:
 
 
 def load_normalizer():
+    real_bootstrap, prior_enrich = _rt.bootstrap, sys.modules.get("enrich")
     _rt.bootstrap = lambda service: (types.SimpleNamespace(classifier_model="stub"), _Log())
     stub = types.ModuleType("enrich")
     stub.Enricher = lambda *a, **k: object()
     sys.modules["enrich"] = stub
     spec = importlib.util.spec_from_file_location("normalizer_main", ROOT / "services/normalizer/main.py")
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    try:
+        spec.loader.exec_module(mod)
+    finally:  # do not leak the stubs into other test modules
+        _rt.bootstrap = real_bootstrap
+        if prior_enrich is None:
+            sys.modules.pop("enrich", None)
+        else:
+            sys.modules["enrich"] = prior_enrich
     return mod
 
 
