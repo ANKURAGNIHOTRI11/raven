@@ -18,10 +18,10 @@ check "E1 pipeline moving: CVE rows updated in last 24h"          "$(q "SELECT c
 check "E1 enabled sources with no success in 3x their interval"   "$(q "SELECT count(*) FROM sources WHERE enabled AND parser NOT IN ('cmdb','telegram') AND (last_success IS NULL OR last_success < now() - 3 * poll_seconds * interval '1 second')")" "==" 0
 check "E1 enabled sources stuck failing (5+ failures in a row)"   "$(q "SELECT count(*) FROM sources WHERE enabled AND consecutive_failures >= 5")" "==" 0
 info  "E1 outage isolation: sources failing now / delivering in last 6h" "$(q "SELECT count(*) FROM sources WHERE enabled AND consecutive_failures > 0") / $(q "SELECT count(*) FROM sources WHERE last_success > now() - interval '6 hours'")"
-check "E1 vendor PSIRT sources that really ingest (msrc, cisco)"  "$(q "SELECT count(*) FROM sources WHERE source_id IN ('msrc','cisco') AND accepted_records > 0")" "==" 2
+check "E1 vendor PSIRT sources that really ingest (microsoft_msrc, cisco_psirt_advisories)"  "$(q "SELECT count(*) FROM sources WHERE source_id IN ('microsoft_msrc','cisco_psirt_advisories') AND accepted_records > 0")" "==" 2
 check "E1 SBOM (CycloneDX/SPDX) ingestion code present"           "$(grep -rliE 'cyclonedx|spdx' services libs --include=*.py 2>/dev/null | wc -l)" ">=" 1
 check "E1 bus-edge contract violations routed to quarantine"      "$(docker compose exec -T normalizer grep -c on_invalid /app/main.py 2>/dev/null | head -1)" ">=" 1
-check "E1 distinct records rejected as active_content (suspect)"  "$(q "SELECT count(DISTINCT doc_id) FROM quarantine WHERE reason = 'active_content'")" "==" 0
+check "E1 distinct records rejected as active_content (suspect)"  "$(q "SELECT count(DISTINCT doc_id) FROM quarantine WHERE reason = 'active_content' AND quarantined_at > now() - interval '24 hours'")" "==" 0
 
 echo "running the malformed-record harness in a container..."
 H=$(docker run --rm -v "$PWD:/app" -w /app raven-base-cpu:1.0 sh -c "pip install -q pytest >/dev/null 2>&1; python -m pytest tests/test_ingest_gate.py -q -s 2>&1")

@@ -72,6 +72,8 @@ services:
   postgres:
     <<: *common
     image: postgres:16.4-alpine
+    ports:
+      - "127.0.0.1:15432:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-raven}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-raven}

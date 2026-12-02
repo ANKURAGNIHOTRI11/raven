@@ -29,6 +29,12 @@ from raven_common.metrics import ERRORS, QUARANTINED, STAGE_LATENCY
 
 from parsers import PARSERS
 from scheduler import BoundedRunner, due_sources
+from urllib.parse import urlparse
+
+UA_OVERRIDES = {
+    "orca.security": "Mozilla/5.0 (compatible; RAVEN/1.0; +security-intel)",
+}
+
 
 SERVICE = "crawler"
 FAILURE_THRESHOLD = 5
@@ -76,13 +82,26 @@ async def mark_failure(source_id: str, error: str) -> None:
 
 
 def build_request(src: dict) -> tuple[str, dict, dict | None]:
-    """Returns (url, params, headers)."""
-    since = (datetime.now(timezone.utc) - timedelta(days=settings.feed_lookback_days))
+    """Returns (url, params, headers). Use an incremental window for NVD."""
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(days=settings.feed_lookback_days)
+
+    if src.get("parser") == "nvd":
+        last_success = src.get("last_success")
+        if isinstance(last_success, datetime):
+            if last_success.tzinfo is None:
+                last_success = last_success.replace(tzinfo=timezone.utc)
+            else:
+                last_success = last_success.astimezone(timezone.utc)
+
+            # Overlap the previous successful poll by five minutes.
+            since = min(last_success, now) - timedelta(minutes=5)
+
     url, params, headers = src["url"], {}, {"User-Agent": "RAVEN/1.0 (+security-intel)"}
     if src["parser"] == "nvd":
         params = {
             "lastModStartDate": since.strftime("%Y-%m-%dT%H:%M:%S.000"),
-            "lastModEndDate": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000"),
+            "lastModEndDate": now.strftime("%Y-%m-%dT%H:%M:%S.000"),
             "resultsPerPage": 2000,
         }
         if settings.nvd_api_key:
@@ -98,6 +117,10 @@ def build_request(src: dict) -> tuple[str, dict, dict | None]:
             headers["X-OTX-API-KEY"] = settings.otx_api_key
     elif src["parser"] == "redhat":
         params = {"after": since.date().isoformat(), "per_page": 500}
+    # Some sites loop or block non-browser User-Agents; override per host.
+    host = urlparse(url).hostname or ""
+    if host in UA_OVERRIDES:
+        headers["User-Agent"] = UA_OVERRIDES[host]
     return url, params, headers
 
 

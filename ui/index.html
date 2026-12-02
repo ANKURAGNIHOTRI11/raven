@@ -400,7 +400,10 @@ let selected = null;
 const detailCache = new Map(); // key: cve|asset -> full /api/finding response
 
 function fmt(n, d = 1) { return (n === null || n === undefined) ? "—" : Number(n).toFixed(d); }
-function esc(s) { return String(s ?? "").replace(/</g, "&lt;"); }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
 
 function countUp(el, target, opts = {}) {
   const from = Number(el.dataset.val || 0);
@@ -463,13 +466,13 @@ async function loadOverview() {
   $("#feeds").innerHTML = o.sources.map(s => {
     const broken = s.circuit_open_until || s.consecutive_failures > 0;
     const okState = !broken && s.last_success;
-    return `<div class="stage"><span class="k"><span class="dot ${okState ? "live" : ""}" style="${broken ? "background:var(--signal)" : ""}"></span>${s.source_id}</span>
+    return `<div class="stage"><span class="k"><span class="dot ${okState ? "live" : ""}" style="${broken ? "background:var(--signal)" : ""}"></span>${esc(s.source_id)}</span>
       <b class="mono" ${broken ? 'style="color:var(--signal)"' : ""}>${
         s.circuit_open_until ? "breaker open" : (s.last_success ? s.accepted_records : "waiting")}</b></div>`;
   }).join("");
 
   $("#trust").innerHTML = o.model_trust.length
-    ? o.model_trust.map(m => `<div class="stage"><span class="k">${m.model_name}</span><b class="mono">${fmt(m.trust_score, 2)}</b></div>`).join("")
+    ? o.model_trust.map(m => `<div class="stage"><span class="k">${esc(m.model_name)}</span><b class="mono">${fmt(m.trust_score, 2)}</b></div>`).join("")
     : `<p class="empty" style="padding:.6rem 0">No outcomes recorded yet.</p>`;
 
   const hero = $("#hero");
@@ -486,19 +489,19 @@ function findingsTable(data) {
     <th style="width:2rem"></th><th>CVE</th><th>Asset</th><th>Env</th><th class="num">Risk</th><th>Band</th>
     <th class="num">Conf</th><th class="num">Chain</th><th class="num">Blast</th><th>Decision</th>
   </tr></thead><tbody>${data.map((r, i) => `
-    <tr tabindex="0" class="finding-row band-${r.band}" style="animation-delay:${Math.min(i * 14, 260)}ms" data-cve="${r.cve_id}" data-asset="${r.asset_id}" aria-selected="false">
+    <tr tabindex="0" class="finding-row band-${esc(r.band)}" style="animation-delay:${Math.min(i * 14, 260)}ms" data-cve="${esc(r.cve_id)}" data-asset="${esc(r.asset_id)}" aria-selected="false">
       <td><button class="expandbtn" data-explain-toggle title="Explain this vulnerability"><svg viewBox="0 0 12 12" fill="none"><path d="M4 2l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
-      <td class="mono">${r.cve_id}${r.kev ? '<span class="kevtag" title="CISA Known Exploited Vulnerabilities">KEV</span>' : ""}</td>
-      <td>${r.hostname || r.asset_id}</td>
-      <td>${r.environment ?? ""}</td>
+      <td class="mono">${esc(r.cve_id)}${r.kev ? '<span class="kevtag" title="CISA Known Exploited Vulnerabilities">KEV</span>' : ""}</td>
+      <td>${esc(r.hostname || r.asset_id)}</td>
+      <td>${esc(r.environment ?? "")}</td>
       <td class="num">${fmt(r.fused_score)}<div class="scorebar ${r.fused_score >= 80 ? "hot" : ""}"><i data-w="${Math.min(100, r.fused_score || 0)}"></i></div></td>
-      <td><span class="band ${r.band}">${r.band}</span></td>
+      <td><span class="band ${esc(r.band)}">${esc(r.band)}</span></td>
       <td class="num">${fmt(r.confidence, 2)}</td>
       <td class="num ${r.chain_score > 0.25 ? "chainmark" : ""}">${fmt(r.chain_score, 2)}</td>
       <td class="num">${r.blast_radius ?? 0}</td>
-      <td>${r.action ?? "—"}${r.adversarial_flag ? ' <span class="flag" title="Robustness monitor flagged this signal">⚑</span>' : ""}</td>
+      <td>${esc(r.action ?? "—")}${r.adversarial_flag ? ' <span class="flag" title="Robustness monitor flagged this signal">⚑</span>' : ""}</td>
     </tr>
-    <tr class="explain-row" data-explain-for="${r.cve_id}|${r.asset_id}">
+    <tr class="explain-row" data-explain-for="${esc(r.cve_id)}|${esc(r.asset_id)}">
       <td colspan="10">
         <div class="explain-collapse"><div class="explain-collapse-inner"><div class="explain-pad"></div></div></div>
       </td>
@@ -508,19 +511,19 @@ function findingsTable(data) {
 function queueTable(data) {
   if (!data.length) return `<p class="empty">The approval queue is clear.</p>`;
   return `<div class="tablewrap"><table><thead><tr><th>CVE</th><th>Asset</th><th>Env</th><th class="num">Risk</th><th class="num">Conf</th><th>Verifier</th><th></th></tr></thead>
-  <tbody>${data.map((r, i) => `<tr tabindex="0" class="finding-row" style="animation-delay:${Math.min(i * 14, 260)}ms" data-cve="${r.cve_id}" data-asset="${r.asset_id}" data-approval="${r.approval_id}">
-    <td class="mono">${r.cve_id}</td><td>${r.hostname || r.asset_id}</td><td>${r.environment}</td>
+  <tbody>${data.map((r, i) => `<tr tabindex="0" class="finding-row" style="animation-delay:${Math.min(i * 14, 260)}ms" data-cve="${esc(r.cve_id)}" data-asset="${esc(r.asset_id)}" data-approval="${esc(r.approval_id)}">
+    <td class="mono">${esc(r.cve_id)}</td><td>${esc(r.hostname || r.asset_id)}</td><td>${esc(r.environment)}</td>
     <td class="num">${fmt(r.fused_score)}</td><td class="num">${fmt(r.confidence, 2)}</td>
-    <td>${r.verifier_verdict}</td>
-    <td><button class="ghost approve" data-approve="${r.approval_id}">Approve</button>
-        <button class="ghost reject" data-reject="${r.approval_id}">Reject</button></td>
+    <td>${esc(r.verifier_verdict)}</td>
+    <td><button class="ghost approve" data-approve="${esc(r.approval_id)}">Approve</button>
+        <button class="ghost reject" data-reject="${esc(r.approval_id)}">Reject</button></td>
   </tr>`).join("")}</tbody></table></div>`;
 }
 
 function quarantineTable(data) {
   if (!data.length) return `<p class="empty">No records have been rejected at the contract boundary.</p>`;
   return `<div class="tablewrap"><table><thead><tr><th>Source</th><th>Reason</th><th>Detail</th><th>When</th></tr></thead>
-  <tbody>${data.map((q, i) => `<tr style="animation-delay:${Math.min(i * 14, 260)}ms"><td>${q.source_id ?? ""}</td><td class="mono">${q.reason}</td>
+  <tbody>${data.map((q, i) => `<tr style="animation-delay:${Math.min(i * 14, 260)}ms"><td>${esc(q.source_id ?? "")}</td><td class="mono">${esc(q.reason)}</td>
     <td>${esc((q.detail || "").slice(0, 90))}</td><td class="mono">${(q.quarantined_at || "").slice(0, 19)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
